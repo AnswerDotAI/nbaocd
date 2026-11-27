@@ -7,11 +7,11 @@ _PATTERN_YEAR ← "201[5-9]|202[0-9]"
 _PATTERN_DAY ← "2[0-5]|1[0-9]|[1-9]"
 
 _aoc_est_now ← (["zone":_c.EST_OFFSET]↣•date⁻)∘•time
-_recent_year ← (⊢.year) - (<↢12)∘(⊢.month)
-_cur_day_dec ← (⊢.day) ⌊ ((<↢2025)∘(⊢.year))⍚[12 25]
+_recent_year ← ⊢.year - 12>⊢.month
+_cur_day_dec ← ⊢.day ⌊ (2025>⊢.year)⍚[12 25]
 _strip_part ← •replace↢["part.*$" ""]
 _strip_year ← •replace↢[_PATTERN_YEAR ""]
-_extract_yrs ← ∪∘(↑∘(1↣⊃)∘•vfi¨)∘(⊢.text)∘(•r↢_PATTERN_YEAR)
+_extract_yrs ← ∪∘(↑∘(1⊃•vfi)¨)∘(⊢.text)∘(•r↢_PATTERN_YEAR)
 _extract_days ← ∪∘(⊢.text)∘(•r↢_PATTERN_DAY)∘_strip_year∘_strip_part∘_u.file_name
 
 _is_rec ← { 0=≢ρω ? $f ; (•storage ι₀ω).kind ≡ "mixed" }
@@ -48,14 +48,13 @@ _extract_day_year_from_path ← {
 
 get_puzzle ← {
   is_rec ← _is_rec ω
-  session ← is_rec {α ? ω _opt_get ["session" ⍬] ; (3≤≢ω) {α ? 2⊃ω ; ⍬} ω} ω
-  day ← is_rec {α ? ω _opt_get ["day" ⍬] ; (2≤≢ω) {α ? 1⊃ω ; ⍬} ω} ω
-  year ← is_rec {α ? ω _opt_get ["year" ⍬] ; (2≤≢ω) {α ? 0⊃ω ; ⍬} ω} ω
-  need_dlg ← (day≡⍬) ∨ (year≡⍬)
-  dlg ← need_dlg {α ? _get_solveit_path 0 ; ⍬} 0
-  [dlg_day dlg_year] ← (~(dlg≡⍬)) {α ? _u.AocdError :: [⍬ ⍬] ◇ _extract_day_year_from_path ω ; [⍬ ⍬]} dlg
-  day ← (day≡⍬) {α ? dlg_day ; day} 0
-  year ← (year≡⍬) {α ? dlg_year ; year} 0
+  session ← is_rec {α ? ω _opt_get ["session" ⍬] ; (3≤≢ω) {α ? ω₂ ; ⍬} ω} ω
+  day ← is_rec {α ? ω _opt_get ["day" ⍬] ; (2≤≢ω) {α ? ω₁ ; ⍬} ω} ω
+  year ← is_rec {α ? ω _opt_get ["year" ⍬] ; (2≤≢ω) {α ? ω₀ ; ⍬} ω} ω
+  dlg ← ((day≡⍬) ∨ (year≡⍬)) {α ? _get_solveit_path 0 ; ⍬} 0
+  [dlg_day dlg_year] ← (dlg≢⍬) {α ? _u.AocdError :: [⍬ ⍬] ◇ _extract_day_year_from_path ω ; [⍬ ⍬]} dlg
+  day ← (day≡⍬)⊃[day dlg_day]
+  year ← (year≡⍬)⊃[year dlg_year]
   tok ← (session≡⍬) {α ? _c.default_token 0 ; _u.bstr session} 0
   yr ← ⌊ₓ ((year≡⍬) {α ? _most_recent_year 0 ; year} 0)
   dy ← ⌊ₓ ((day≡⍬) {α ? _current_day 0 ; day} 0)

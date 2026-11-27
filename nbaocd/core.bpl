@@ -10,13 +10,12 @@ EST_OFFSET ← ¯5 × 3600
 NON_ANSWER ← ["" "None" ⍬]
 _token_map ← ⍬
 
-_norm_part ← (¯1↣•c) ∘ (•replace↢["2" "b"]) ∘ (•replace↢["1" "a"])
+_norm_part ← (¯1•c) ∘ (•replace↢["2" "b"]) ∘ (•replace↢["1" "a"])
 _wait_groups ← (⊢.groups) ∘ (•r↢"You have (?:(\d+)m )?(\d+)s left to wait")
 _norm_social ← (•replace↢["https://www.reddit.com/u/" "reddit/"]) ∘ (•replace↢["https://github.com/" "github/"]) ∘ (•replace↢["https://twitter.com/" "twitter/"]) ∘ ("Link to "↣,)⁻
 _now_iso ← (["pattern":"%Y-%m-%d %H:%M:%S-05:00" "zone":EST_OFFSET]↣•date⁻) ∘ •time
 
-_is_non_answer ← {(ω≡⍬) ∨ (ω≡"") ∨ (ω≡"None")}
-
+_is_non_answer ← (∊↢NON_ANSWER)⊂
 _is_rec ← { 0=≢ρω ? $f ; (•storage ι₀ω).kind ≡ "mixed" }
 
 _opt_get ← {
@@ -26,17 +25,7 @@ _opt_get ← {
   d
 }
 
-is_final_day ← {
-  [y d] ← ⌊ₓω
-  y≥2025ₓ ? d=12ₓ ;
-  d=25ₓ
-}
-
-default_token ← {
-  ck ← _u.env_get "AOC_SESSION"
-  ~(ck≡⍬) ? s←_u.bstrip ck ◇ (0<≢s) {α ? s ; _tok_file 0} 0 ;
-  _tok_file 0
-}
+is_final_day ← {[y d] ← ⌊ₓω ◇ d = (y≥2025ₓ)⊃25 12ₓ}
 
 _tok_file ← {
   tok_f ← _u.join_path [AOCD_CONFIG_DIR "token"]
@@ -45,10 +34,15 @@ _tok_file ← {
   ("Missing AoC session token: set AOC_SESSION or save it to ",tok_f) •signal _u.AocdError
 }
 
+default_token ← {
+  ck ← _u.env_get "AOC_SESSION"
+  ck≢⍬ ? s←_u.bstrip ck ◇ (0<≢s) {α ? s ; _tok_file 0} 0 ;
+  _tok_file 0
+}
+
 get_owner ← {
   tok ← _u.bstr ω
-  tail ← ¯4↑tok
-  dead ← "the auth token ...",tail," is dead"
+  dead ← "the auth token ...",(¯4↑tok)," is dead"
   resp ← tok _http_get "https://adventofcode.com/settings"
   (200ₓ≠⌊ₓresp.status) ∨ ("[Log In]" _u.bhas resp.body) ? dead •signal _u.DeadTokenError ;
   codes ← "code" _u.tag_texts resp.body
@@ -80,21 +74,16 @@ user_id ← {
 }
 
 _ydt ← {
-  y ← ⌊ₓ 0⊃ω
-  d ← ⌊ₓ 1⊃ω
-  tok ← (3≤≢ω) {α ? _u.bstr 2⊃ω ; default_token 0} ω
+  [y d] ← ⌊ₓ 2↑ω
+  tok ← (3≤≢ω) {α ? _u.bstr ω₂ ; default_token 0} ω
   [y d tok]
 }
 
-puzzle_url ← {
-  [y d] ← ⌊ₓω
-  "https://adventofcode.com/",(•json⁻ y),"/day/",(•json⁻ d)
-}
+puzzle_url ← {[y d] ← ⌊ₓω ◇ "https://adventofcode.com/",(•json⁻ y),"/day/",•json⁻ d}
 
 puzzle_paths ← {
   [y d tok] ← _ydt ω
-  dd ← ¯2↑"0",•json⁻ d
-  stem ← (•json⁻ y),"_",dd
+  stem ← (•json⁻ y),"_",¯2↑"0",•json⁻ d
   mdir ← _u.join_path [AOCD_DATA_DIR (user_id tok)]
   ["input_data":(_u.join_path [mdir (stem,"_input.txt")]) ; "answer_a":(_u.join_path [mdir (stem,"a_answer.txt")]) ; "answer_b":(_u.join_path [mdir (stem,"b_answer.txt")]) ; "submit_results":(_u.join_path [mdir (stem,"_post.json")]) ; "prose0":(_u.join_path [AOCD_DATA_DIR "prose" (stem,"_prose.0.html")]) ; "prose1":(_u.join_path [mdir (stem,"_prose.1.html")]) ; "prose2":(_u.join_path [mdir (stem,"_prose.2.html")])]
 }
@@ -156,9 +145,9 @@ puzzle_title ← {
 
 _last_code_word ← {
   0=≢ω ? ⍬ ;
-  ws ← _u.bwords ↑¯1↑ω
+  ws ← _u.bwords ω₋₁
   0=≢ws ? ⍬ ;
-  ↑¯1↑ws
+  ws₋₁
 }
 
 puzzle_examples ← {
@@ -199,7 +188,6 @@ _parse_int ← {
 
 _gt_prev ← { α≡⍬ ? $t ; p ← _parse_int ω ◇ p≡⍬ ? $t ; α > p }
 _lt_prev ← { α≡⍬ ? $t ; p ← _parse_int ω ◇ p≡⍬ ? $t ; α < p }
-
 _say ← { α ? 0 ; ⎕← ω }
 
 submit_answer ← {
@@ -213,7 +201,7 @@ submit_answer ← {
   reopen ← α _opt_get ["reopen" $t]
   quiet ← α _opt_get ["quiet" $f]
   v_arr ← _u.coerce val
-  part ← (part_opt≡⍬) {α ? ((puzzle_answer [y d "a" tok])≡⍬) {α ? "a" ; "b"} 0 ; part_opt} 0
+  part ← (part_opt≡⍬) {α ? ((puzzle_answer [y d "a" tok])≡⍬)⊃["b" "a"] ; part_opt} 0
   p_arr ← _norm_part _u.bstr part
   ~((⊂p_arr) ∊ ["a" "b"]) ? "part must be ""a"" or ""b""" •signal _u.AocdError ;
   v_int ← _parse_int v_arr
@@ -222,23 +210,22 @@ submit_answer ← {
     i ← ω
     i≥≢hist ? $t ;
     res ← i⊃hist
-    ~(res.part ≡ p_arr) ? ∇ i+1ₓ ;
+    res.part ≢ p_arr ? ∇ ≥i ;
     msg ← res.message
-    ("You gave an answer too recently" _u.bstartswith msg) ∨ ("You don't seem to be solving the right level" _u.bstartswith msg) ? ∇ i+1ₓ ;
+    ("You gave an answer too recently" _u.bstartswith msg) ∨ ("You don't seem to be solving the right level" _u.bstartswith msg) ? ∇ ≥i ;
     pv ← res.value
-    ("That's the right answer" _u.bstartswith msg) ∧ ~(v_arr ≡ pv) ? _ ← quiet _say "Refusing '",v_arr,"': part ",p_arr," already solved with '",pv,"'." ◇ $f ;
+    ("That's the right answer" _u.bstartswith msg) ∧ (v_arr ≢ pv) ? _ ← quiet _say "Refusing '",v_arr,"': part ",p_arr," already solved with '",pv,"'." ◇ $f ;
     ("your answer is too high" _u.bhas msg) ∧ (v_int _gt_prev pv) ? _ ← quiet _say "Refusing '",v_arr,"': '",pv,"' was already too high." ◇ $f ;
     ("your answer is too low" _u.bhas msg) ∧ (v_int _lt_prev pv) ? _ ← quiet _say "Refusing '",v_arr,"': '",pv,"' was already too low." ◇ $f ;
     pv ≡ v_arr ? _ ← quiet _say "Refusing duplicate '",v_arr,"': ",msg ◇ $f ;
-    ∇ i+1ₓ
+    ∇ ≥i
   }
   ~_check_hist 0ₓ ? ⍬ ;
   (p_arr≡"b") ∧ (v_arr ≡ puzzle_answer [y d "a" tok]) ? ("cowardly refusing to submit ",v_arr," for part b, because that was the answer for part a") •signal _u.AocdError ;
   prev ← puzzle_answer [y d p_arr tok]
-  (~(prev≡⍬)) ∧ (0<≢prev) ? _ ← quiet _say "Part ",p_arr," already solved with '",prev,"'" ◇ ⍬ ;
+  (prev≢⍬) ∧ 0<≢prev ? _ ← quiet _say "Part ",p_arr," already solved with '",prev,"'" ◇ ⍬ ;
   url ← (puzzle_url [y d]),"/answer"
-  lvl ← (p_arr≡"a") {α ? "1" ; "2"} 0
-  resp ← [tok ["level":lvl "answer":v_arr]] _http_post url
+  resp ← [tok ["level":((p_arr≡"a")⊃"2" "1") ; "answer":v_arr]] _http_post url
   st ← ⌊ₓresp.status
   st≠200ₓ ? ("HTTP ",(•json⁻ st)," at ",url) •signal _u.AocdError ;
   "[Log In]" _u.bhas resp.body ? ("the auth token ...",(¯4↑tok)," is dead") •signal _u.DeadTokenError ;
@@ -249,31 +236,23 @@ submit_answer ← {
   prev_hist ← (_u.is_file p_log) {α ? _u.read_json ω ; •json "[]"} p_log
   p_log _u.write_json prev_hist , ⊂["part":p_arr ; "value":v_arr ; "when":(_now_iso 0) ; "message":message]
   "That's the right answer" _u.bhas message ? _ ← (~((is_final_day [y d]) ∧ (p_arr≡"b"))) {α ? _save_answer [y d v_arr p_arr tok] ; 0} 0 ◇ _ ← (reopen ∧ ~quiet) {α ? ⎕← (puzzle_url [y d]),"#part2" ; 0} 0 ◇ _ ← quiet _say message ◇ resp ;
-  "You gave an answer too recently" _u.bhas message ? wgrps ← _wait_groups message ◇ (0<≢wgrps) {α ? m_a ← [0 0]⊃wgrps ◇ s_a ← [0 1]⊃wgrps ◇ secs ← (⌊ₓ↑1⊃•vfi⁝s_a) + (0<≢m_a) {α ? 60ₓ×⌊ₓ↑1⊃•vfi⁝m_a ; 0ₓ} 0 ◇ •delay secs ◇ ["part":p_arr ; "token":tok ; "reopen":reopen ; "quiet":quiet] submit_answer [y d v_arr] ; _ ← quiet _say message ◇ resp} 0 ;
+  "You gave an answer too recently" _u.bhas message ? wgrps ← _wait_groups message ◇ (0<≢wgrps) {α ? [m_a s_a] ← 0⊃wgrps ◇ secs ← (⌊ₓ↑1⊃•vfi⁝s_a) + (0<≢m_a) {α ? 60ₓ×⌊ₓ↑1⊃•vfi⁝m_a ; 0ₓ} 0 ◇ •delay secs ◇ ["part":p_arr ; "token":tok ; "reopen":reopen ; "quiet":quiet] submit_answer [y d v_arr] ; _ ← quiet _say message ◇ resp} 0 ;
   _ ← quiet _say message
   resp
 }
 
-_p_paths ← {puzzle_paths ⍶}
-_p_raw ← {raw_input_data ⍶}
-_p_input ← {_u.bsplit_lines raw_input_data ⍶}
-_p_title ← {puzzle_title ⍶}
-_p_examples ← {puzzle_examples ⍶}
-_p_example ← {exs ← puzzle_examples ⍶ ◇ 0<≢exs ? (0⊃exs).input_data ; •json "[]"}
-_p_results ← {submit_results ⍶}
-_p_ans_a ← {[y d tok] ← ⍶ ◇ a ← puzzle_answer [y d "a" tok] ◇ a≡⍬ ? "answer_a" •signal _u.AocdError ; a}
-_p_ans_b ← {[y d tok] ← ⍶ ◇ b ← puzzle_answer [y d "b" tok] ◇ b≡⍬ ? "answer_b" •signal _u.AocdError ; b}
-_p_answers ← {[y d tok] ← ⍶ ◇ a ← puzzle_answer [y d "a" tok] ◇ a≡⍬ ? "answer_a" •signal _u.AocdError ; b ← puzzle_answer [y d "b" tok] ◇ b≡⍬ ? "answer_b" •signal _u.AocdError ; [a b]}
-_p_answered_a ← {[y d tok] ← ⍶ ◇ ~((puzzle_answer [y d "a" tok]) ≡ ⍬)}
-_p_answered_b ← {[y d tok] ← ⍶ ◇ ~((puzzle_answer [y d "b" tok]) ≡ ⍬)}
+_on ← {⍹ ⍶}
+_p_example ← {exs ← puzzle_examples ω ◇ 0<≢exs ? (0⊃exs).input_data ; •json "[]"}
+_p_ans ← {a ← puzzle_answer ω ◇ a≡⍬ ? ("answer_",ω₂) •signal _u.AocdError ; a}
+_p_answers ← {[y d tok] ← ω ◇ [(_p_ans [y d "a" tok]) (_p_ans [y d "b" tok])]}
 _p_submit ← {[y d tok] ← ⍶ ◇ α ← ⍬:⍬ ◇ (α _u.rec_set ["token" tok]) submit_answer [y d ω]}
 
 Puzzle ← {
   is_rec ← _is_rec ω
-  y ← ⌊ₓ (is_rec {α ? ω.year ; 0⊃ω} ω)
-  d ← ⌊ₓ (is_rec {α ? ω.day ; 1⊃ω} ω)
-  tok_raw ← is_rec {α ? ω _opt_get ["token" ⍬] ; (3≤≢ω) {α ? 2⊃ω ; ⍬} ω} ω
+  y ← ⌊ₓ (is_rec {α ? ω.year ; ω₀} ω)
+  d ← ⌊ₓ (is_rec {α ? ω.day ; ω₁} ω)
+  tok_raw ← is_rec {α ? ω _opt_get ["token" ⍬] ; (3≤≢ω) {α ? ω₂ ; ⍬} ω} ω
   tok ← (tok_raw≡⍬) {α ? default_token 0 ; _u.bstr tok_raw} 0
   ydt ← [y d tok]
-  ["year":y ; "day":d ; "token":tok ; "url":(puzzle_url [y d]) ; "paths":(ydt _p_paths) ; "raw_input_data":(ydt _p_raw) ; "input_data":(ydt _p_input) ; "title":(ydt _p_title) ; "examples":(ydt _p_examples) ; "example":(ydt _p_example) ; "submit_results":(ydt _p_results) ; "answer_a":(ydt _p_ans_a) ; "answer_b":(ydt _p_ans_b) ; "answers":(ydt _p_answers) ; "answered_a":(ydt _p_answered_a) ; "answered_b":(ydt _p_answered_b) ; "submit":(ydt _p_submit)]
+  ["year":y ; "day":d ; "token":tok ; "url":(puzzle_url [y d]) ; "paths":(ydt _on puzzle_paths) ; "raw_input_data":(ydt _on raw_input_data) ; "input_data":(ydt _on (_u.bsplit_lines∘raw_input_data)) ; "title":(ydt _on puzzle_title) ; "examples":(ydt _on puzzle_examples) ; "example":(ydt _on _p_example) ; "submit_results":(ydt _on submit_results) ; "answer_a":([y d "a" tok] _on _p_ans) ; "answer_b":([y d "b" tok] _on _p_ans) ; "answers":(ydt _on _p_answers) ; "answered_a":([y d "a" tok] _on (⍬≢puzzle_answer)) ; "answered_b":([y d "b" tok] _on (⍬≢puzzle_answer)) ; "submit":(ydt _p_submit)]
 }

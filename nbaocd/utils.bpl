@@ -10,24 +10,23 @@ _ws ← " ",•ucs 9 13 10ₓ
 
 bstrip ← •replace↢["^\s+|\s+$" ""]
 brstrip_nl ← •replace↢["[\r\n]+$" ""]
-_lower ← ¯1↣•c
+_lower ← ¯1•c
 
-bhas ← ∨/∘⍷
+bhas ← ∨/⍷
 bstartswith ← ⊣≡≢↣↑
-bwords ← (~∘(∊↢_ws))↣⊆
+bwords ← ~∊↢_ws ↣⊆
 
-_bjoin_ne ← (≢∘⊣)↓∊∘((⊂∘⊣),¨⊢)
-bjoin ← (0<≢∘⊢)⍚["" _bjoin_ne]
+_bjoin_ne ← (≢⊣) ↓ ∊((⊂⊣),¨⊢)
+bjoin ← (0<≢ᵘ)⍚["" _bjoin_ne]
 
-_is_nonempty_str ← (0<≢) ∧ (1=≡)
-_split_ne ← 1↣↓¨ ∘ ((=↢_nl)↣⊂) ∘ (_nl↣,) ∘ (~↢_cr)
+_is_nonempty_str ← (0<≢) ∧ 1=≡
+_split_ne ← 1↣↓¨ ∘ ((=↢_nl)↣⊂) ∘ (_nl,) ∘ (~↢_cr)
 _split_str ← ((0<≢)⍚[(•json "[]") _split_ne]) ∘ brstrip_nl
 bsplit_lines ← _is_nonempty_str⍚[((0<≢)⍚[(•json "[]") ⊢]) _split_str]
 
 bstr ← {
   k ← (•storage ω).kind
-  (k≡"character") ∧ 0=≢ρω ? ,ω ;
-  k≡"character" ? ω ;
+  k≡"character" ? (0=≢ρω)⊃[ω (,ω)] ;
   ("int" bhas k) ∧ 0=≢ρω ? •json⁻ ω ;
   (k≡"rational") ∧ (0=≢ρω) ∧ ω=⌊ω ? •json⁻ ω ;
   ⍕ω
@@ -43,32 +42,16 @@ rec_set ← {
 
 _HEX ← "0123456789abcdef"
 _NAMED_ENTITIES ← [["&lt;" "<"] ["&gt;" ">"] ["&quot;" """"] ["&apos;" "'"] ["&#39;" "'"] ["&nbsp;" (,•ucs 160ₓ)] ["&mdash;" (,•ucs 8212ₓ)] ["&ndash;" (,•ucs 8211ₓ)] ["&hellip;" (,•ucs 8230ₓ)] ["&amp;" "&"]]
-_dec_char ← ,∘•ucs∘↑∘(1↣⊃)∘•vfi
-_hex_char ← ,∘•ucs∘(16↣⊥)∘(_HEX↣ι)∘_lower
+_dec_char ← ,∘•ucs∘↑∘(1⊃•vfi)
+_hex_char ← ,∘•ucs∘(16⊥(_HEXι_lower))
+_unescape_named ← •replace⍨/↢(⌽_NAMED_ENTITIES)
 _strip_tags ← •replace↢["(?s)<[^>]+>" ""]
 
 _decode_entities ← {
-  f ← ⍶
   m ← ω •r α
   0=≢m.text ? ω ;
   um ← ≠m.text
-  ks ← um#m.text
-  gs ← um#m.groups
-  _step ← {
-    [s i] ← ω
-    i≥≢ks ? s ;
-    ∇ [(s •replace [(i⊃ks) (f [i 0]⊃gs)]) (i+1ₓ)]
-  }
-  _step [ω 0ₓ]
-}
-
-_unescape_named ← {
-  _step ← {
-    [s i] ← ω
-    i≥≢_NAMED_ENTITIES ? s ;
-    ∇ [(s •replace i⊃_NAMED_ENTITIES) (i+1ₓ)]
-  }
-  _step [ω 0ₓ]
+  ω •replace⍨/ ⌽((um#m.text) {[α ω]}¨ ⍶¨↑¨um#m.groups)
 }
 
 unescape_html ← {
@@ -83,8 +66,7 @@ _parse_tag ← { "character"≡(•storage ω).kind ? [ω $f] ; ω }
 
 tag_texts ← {
   [tag strip_ws] ← _parse_tag α
-  pat ← "(?is)<",tag,"\b[^>]*>(.*?)</",tag,">"
-  gs ← ((bstr ω) •r pat).groups
+  gs ← ((bstr ω) •r "(?is)<",tag,"\b[^>]*>(.*?)</",tag,">").groups
   0=≢gs ? •json "[]" ;
   out ← unescape_html∘_strip_tags¨ ↑¨gs
   strip_ws ? bstrip¨out ;
@@ -99,11 +81,11 @@ _get_home ← {
   "USERPROFILE" _pick_empty env
 }
 
-expand_path ← (("~"↣≡) ∨ ("~/"↣bstartswith))⍚[⊢ (_get_home , 1↣↓)]
+expand_path ← (("~"≡⊢) ∨ ("~/"bstartswith))⍚[⊢ (_get_home , 1↓)]
 _parent_dir ← (⊢.parent)∘•path∘expand_path
 file_name ← (⊢.name)∘•path∘expand_path
 _path_kind ← ↑∘(⊢.kind)∘•metadata∘expand_path
-_is_dir ← ("dir"↣≡)∘_path_kind
+_is_dir ← "dir"≡_path_kind
 is_file ← (∊↢["file" "symlink"])∘⊂∘_path_kind
 
 env_get ← {
@@ -112,16 +94,10 @@ env_get ← {
   (⊂k) ∊ ι₀env ? k⊃env ;
   ⍬
 } ⊘ {
-  env ← •host "env"
-  (bstr ω) (⊃⍠["fill":(bstr α)]) env
+  (bstr ω) (⊃⍠["fill":(bstr α)]) •host "env"
 }
 
-join_path ← {
-  segs ← bstr¨ω
-  segs ← (0<≢¨segs)#segs
-  0=≢segs ? "" ;
-  ("/" bjoin segs) •replace ["/+" "/"]
-}
+join_path ← (•replace↢["/+" "/"])∘("/"bjoin)∘((0<≢¨)↣#)∘(bstr¨)
 
 read_text ← {
   ep ← expand_path ω
@@ -133,22 +109,21 @@ write_text ← {
   ep ← expand_path α
   par ← _parent_dir ep
   _ ← (0<≢par) {α ? (~_is_dir ω) {α ? •mkdir ω ; 0} ω ; 0} par
-  dir ← (0<≢par) {α ? ω ; "."} par
-  tmp ← ["path":dir "unique":1 "prefix":".nbaocd_tmp_"] •nput bstr ω
-  ep •rename tmp
+  dir ← (0<≢par)⊃["." par]
+  ep •rename ["path":dir "unique":1 "prefix":".nbaocd_tmp_"] •nput bstr ω
 }
 
 read_json ← •json∘read_text
-write_json ← {α write_text •json⁻ ω}
+write_json ← write_text↢(•json⁻)
 
 _BASE_HEADERS ← ["User-Agent":"github.com/AnswerDotAI/nbaocd nbaocd/0.1.0"]
 
 _HEX_UPPER ← "0123456789ABCDEF"
 _UNRESERVED_BYTES ← "UTF-8" •ucs ∊[$a (¯1•c $a) $d "-_.~"]
-_hex_byte ← (⊂∘("%"↣,)∘(_HEX_UPPER↣ι⁻)∘(16 16↣⊤))⁰
+_hex_byte ← (⊂∘("%",)∘(_HEX_UPPERι⁻)∘(16 16⊤))⁰
 _sel_byte ← (⊽∘~∘(∊↢_UNRESERVED_BYTES)) - (=↢32ₓ)
-_percent_encode ← (0<≢)⍚["" (∊∘(_sel_byte⍚[(⊂∘•ucs)⁰ (⊂"+") _hex_byte])∘("UTF-8"↣•ucs))]
-_pair_eq ← (_percent_encode∘⊣) , (("="↣,)∘_percent_encode∘⊢)
+_percent_encode ← (0<≢)⍚["" (∊∘(_sel_byte⍚[(⊂•ucs)⁰ (⊂"+") _hex_byte])∘("UTF-8"•ucs))]
+_pair_eq ← (⊣,"=",⊢)⍥_percent_encode
 
 _http_max_t ← 3.0
 _http_cooloff ← 0.16
@@ -157,29 +132,20 @@ _http_history ← 4ρ(•time 0) - _http_max_t
 form_encode ← {
   ks ← ι₀ω
   0=≢ks ? "" ;
-  f ← ω
-  "&" bjoin {(bstr ω) _pair_eq bstr ω⊃f}¨ks
+  "&" bjoin (bstr¨ks) _pair_eq¨ bstr¨:ω
 }
 
 _rate_limit ← {
   now ← •time 0
-  (now - ↑_http_history) < _http_max_t ? •delay _http_cooloff ◇ _http_cooloff ⊢← 10.0⌊⊽_http_cooloff ◇ _http_history ⊢← (1↓_http_history),now ;
+  (now - ↑_http_history) < _http_max_t ? •delay _http_cooloff ◇ _http_cooloff(10.0⌊⊽)← ◇ _http_history ⊢← (1↓_http_history),now ;
   _http_history ⊢← (1↓_http_history),now
 }
 
 _headers ← {
   [tok extra] ← ω
-  hdrs ← _BASE_HEADERS
-  hdrs ← (tok≡⍬) {α ? ω ; ω rec_set ["Cookie" ("session=",bstr tok)]} hdrs
+  hdrs ← (tok≡⍬) {α ? _BASE_HEADERS ; _BASE_HEADERS rec_set ["Cookie" ("session=",bstr tok)]} 0
   extra≡⍬ ? hdrs ;
-  ks ← ι₀extra
-  _step ← {
-    [h i] ← ω
-    i≥≢ks ? h ;
-    k ← i⊃ks
-    ∇ [(h rec_set [k (bstr k⊃extra)]) (i+1ₓ)]
-  }
-  _step [hdrs 0ₓ]
+  hdrs rec_set⍨/ ⌽((ι₀extra) {[α (bstr ω)]}¨ :extra)
 }
 
 http_get ← {
@@ -197,8 +163,7 @@ http_post ← {
 coerce ← {
   k ← (•storage ω).kind
   (k≡"character") ∧ 1<≢ρω ? "Failed to coerce value to str" •signal AocdError ;
-  (k≡"character") ∧ 0=≢ρω ? ,ω ;
-  k≡"character" ? ω ;
+  k≡"character" ? (0=≢ρω)⊃[ω (,ω)] ;
   k≡"bool" ? "Failed to coerce bool value to str" •signal AocdError ;
   (0<≢ρω) ∧ ~∧/1=ρω ? "Failed to coerce value to str" •signal AocdError ;
   v ← ↑,ω

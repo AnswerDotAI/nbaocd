@@ -7,16 +7,8 @@
 
 ## Installation
 
-Native BPL modules are loaded from disk with [`•load`](https://answerdotai.github.io/basedpl/system/load.html). Clone this repository (with [BasedPL](https://answerdotai.github.io/basedpl/getting-started.html) installed):
-
 ``` bash
-git clone https://github.com/AnswerDotAI/nbaocd.git
-```
-
-To use `%%bpl` cells in Jupyter or SolveIt notebooks, load the BasedPL magic extension once:
-
-``` python
-%load_ext basedpl.notebooks
+pip install git+https://github.com/AnswerDotAI/nbaocd.git
 ```
 
 ## Setup
@@ -27,12 +19,16 @@ To use `%%bpl` cells in Jupyter or SolveIt notebooks, load the BasedPL magic ext
 
 ## Usage
 
+In SolveIt or Jupyter, load the extension once (this registers `%%bpl` and calls [`•load`](https://answerdotai.github.io/basedpl/system/load.html) on the installed `nbaocd.bpl`):
+
+``` python
+%load_ext nbaocd
+```
+
 ### Get Data
 
 ``` bpl
 %%bpl
-[get_puzzle: submit:] ← •load "nbaocd/nbaocd.bpl"
-
 p ← get_puzzle ["day":1 "year":2026]
 lines ← p.input_data 0
 ex ← p.example 0
@@ -45,4 +41,12 @@ ex ← p.example 0
 p.submit answer
 ```
 
-`p.input_data 0` returns a native [BPL](https://github.com/AnswerDotAI/basedpl) array of split lines. For the raw text format use `p.raw_input_data 0`. You can also keep the module record with `aoc ← •load "nbaocd/nbaocd.bpl"` and call `aoc.get_puzzle`.
+`p.input_data 0` returns a native [BPL](https://github.com/AnswerDotAI/basedpl) array of split lines. For the raw text format use `p.raw_input_data 0`.
+
+### Standalone BPL (`•load`)
+
+In the `bpl` CLI or BPL Jupyter kernel, load `nbaocd.bpl` directly with [`•load`](https://answerdotai.github.io/basedpl/system/load.html) (get the installed path via `python -c "import nbaocd; print(nbaocd.PATH)"`):
+
+``` bpl
+[get_puzzle:] ← •load "path/to/nbaocd.bpl"
+```
