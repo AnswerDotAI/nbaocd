@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nbaocd"
+dynamic = ["version"]
+description = "Advent of Code Data reimplemented in native BPL (BasedPL)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{name = "nbaocd contributors"}]
+keywords = ['nbdev', 'basedpl', 'bpl', 'advent-of-code', 'aocd']
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+]
+dependencies = [
+    "basedpl>=0.1.95",
+]
+
+[project.optional-dependencies]
+dev = ["fastcore>=1.7"]
+
+[project.urls]
+Repository = "https://github.com/AnswerDotAI/nbaocd"
+Documentation = "https://AnswerDotAI.github.io/nbaocd/"
+
+[project.entry-points.nbdev]
+nbaocd = "nbaocd._modidx:d"
+
+[tool.setuptools.dynamic]
+version = {attr = "nbaocd.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["nbaocd"]
+
+[tool.setuptools.package-data]
+nbaocd = ["*.bpl"]
+
+[tool.nbdev]
+nbs_path = "nbs"
+lib_path = "nbaocd"
+export_procs = ["nbaocd._export:ExportBplProc"]

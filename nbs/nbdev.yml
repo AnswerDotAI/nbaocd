@@ -1,0 +1,14 @@
+project:
+  output-dir: _docs
+
+website:
+  title: "nbaocd"
+  site-url: "https://AnswerDotAI.github.io/nbaocd"
+  description: "Advent of Code Data reimplemented in native BPL (BasedPL)"
+  repo-branch: main
+  repo-url: "https://github.com/AnswerDotAI/nbaocd"
+
+format-links:
+  - html
+  - format: commonmark
+    text: Markdown
