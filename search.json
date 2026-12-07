@@ -1,0 +1,172 @@
+[
+  {
+    "objectID": "get.html",
+    "href": "get.html",
+    "title": "get",
+    "section": "",
+    "text": "%%bpl\n#| export_bpl: true\n_u ← •load \"../nbaocd/utils.bpl\"\n_c ← •load \"../nbaocd/core.bpl\"",
+    "crumbs": [
+      "get"
+    ]
+  },
+  {
+    "objectID": "get.html#get-a-puzzle-and-submit-an-answer",
+    "href": "get.html#get-a-puzzle-and-submit-an-answer",
+    "title": "get",
+    "section": "Get a puzzle and submit an answer",
+    "text": "Get a puzzle and submit an answer\n\n%%bpl\n#| export_bpl: true\n_PATTERN_YEAR ← \"201[5-9]|202[0-9]\"\n_PATTERN_DAY ← \"2[0-5]|1[0-9]|[1-9]\"\n\n_aoc_est_now ← ([\"zone\":_c.EST_OFFSET]↣•date⁻)∘•time\n_recent_year ← ⊢.year - 12&gt;⊢.month\n_cur_day_dec ← ⊢.day ⌊ (2025&gt;⊢.year)⍚[12 25]\n_strip_part ← •replace↢[\"part.*$\" \"\"]\n_strip_year ← •replace↢[_PATTERN_YEAR \"\"]\n_extract_yrs ← ∪∘(↑∘(1⊃•vfi)¨)∘(⊢.text)∘(•r↢_PATTERN_YEAR)\n_extract_days ← ∪∘(⊢.text)∘(•r↢_PATTERN_DAY)∘_strip_year∘_strip_part∘_u.file_name\n\n_is_rec ← { 0=≢ρω ? $f ; (•storage ι₀ω).kind ≡ \"mixed\" }\n\n_opt_get ← {\n  [k d] ← ω\n  ~_is_rec α ? d ;\n  (⊂k) ∊ ι₀α ? k⊃α ;\n  d\n}\n\n\n%%bpl\n#| export_bpl: true\n_most_recent_year ← {\n  yr ← ⌊ₓ _recent_year _aoc_est_now 0\n  yr &lt; 2015ₓ ? \"Time travel not supported yet\" •signal _u.AocdError ;\n  yr\n}\n\n\n%%bpl\n#| export_bpl: true\n_current_day ← {\n  now ← _aoc_est_now 0\n  12ₓ = ⌊ₓnow.month ? ⌊ₓ _cur_day_dec now ;\n  1ₓ\n}\n\n\n%%bpl\n#| export_bpl: true\n_get_solveit_path ← { _u.env_get \"SOLVEIT_DIALOG\" }\n\n\n%%bpl\n#| export_bpl: true\n_extract_day_year_from_path ← {\n  yrs ← _extract_yrs ω\n  1 &lt; ≢yrs ? \"Failed introspection of year\" •signal _u.AocdError ;\n  yr ← (0&lt;≢yrs) {α ? ⌊ₓ↑ω ; ⍬} yrs\n  days ← _extract_days ω\n  1 = ≢days ? [(⌊ₓ↑1⊃•vfi⁝↑days) yr] ;\n  \"Failed introspection of day\" •signal _u.AocdError\n}\n\n\n%%bpl\n#| export_bpl: true\nget_puzzle ← {\n  is_rec ← _is_rec ω\n  session ← is_rec {α ? ω _opt_get [\"session\" ⍬] ; (3≤≢ω) {α ? ω₂ ; ⍬} ω} ω\n  day ← is_rec {α ? ω _opt_get [\"day\" ⍬] ; (2≤≢ω) {α ? ω₁ ; ⍬} ω} ω\n  year ← is_rec {α ? ω _opt_get [\"year\" ⍬] ; (2≤≢ω) {α ? ω₀ ; ⍬} ω} ω\n  dlg ← ((day≡⍬) ∨ (year≡⍬)) {α ? _get_solveit_path 0 ; ⍬} 0\n  [dlg_day dlg_year] ← (dlg≢⍬) {α ? _u.AocdError :: [⍬ ⍬] ◇ _extract_day_year_from_path ω ; [⍬ ⍬]} dlg\n  day ← (day≡⍬)⊃[day dlg_day]\n  year ← (year≡⍬)⊃[year dlg_year]\n  tok ← (session≡⍬) {α ? _c.default_token 0 ; _u.bstr session} 0\n  yr ← ⌊ₓ ((year≡⍬) {α ? _most_recent_year 0 ; year} 0)\n  dy ← ⌊ₓ ((day≡⍬) {α ? _current_day 0 ; day} 0)\n  _c.Puzzle [yr dy tok]\n}\n\n\n%%bpl\n#| export_bpl: true\nsubmit ← {\n  α ← ⍬:⍬\n  p ← α _opt_get [\"puzzle\" ⍬]\n  p ← (p≡⍬) {α ? get_puzzle ⍬ ; p} 0\n  α p.submit ω\n}\n\n\n%%bpl\n_assert ← { ω ? $t ; \"assertion failed\" •signal \"ASSERT\" }\n\n[d y] ← _extract_day_year_from_path \"/aoc_2025/day1.ipynb\"\n_assert [d y] ≡ [1ₓ 2025ₓ]\n\n_orig_dlg ← _get_solveit_path\n_get_solveit_path ← { \"/aoc_2025/day1.ipynb\" }\np ← get_puzzle [\"session\":\"test-token\"]\n_get_solveit_path ← _orig_dlg\n_assert [p.day p.year] ≡ [1ₓ 2025ₓ]\n\n_got ← ⍬\n_target ← [\"submit\":{ _got ⊢← [α ω] ◇ \"ok\" }]\n_ ← [\"part\":\"b\" \"reopen\":$f \"quiet\":$t \"puzzle\":_target] submit 42ₓ\n_assert ((_got₀).part ≡ \"b\") ∧ ((_got₀).reopen ≡ $f) ∧ ((_got₀).quiet ≡ $t) ∧ (_got₁ ≡ 42ₓ)",
+    "crumbs": [
+      "get"
+    ]
+  },
+  {
+    "objectID": "utils.html",
+    "href": "utils.html",
+    "title": "utils",
+    "section": "",
+    "text": "Error kinds for •signal and :: error guards (missing tokens, locked puzzles, and invalid submissions).\n\n%%bpl\n#| export_bpl: true\nAocdError ← \"AocdError\"\nPuzzleLockedError ← \"PuzzleLockedError\"\nDeadTokenError ← \"DeadTokenError\"",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "utils.html#error-kinds",
+    "href": "utils.html#error-kinds",
+    "title": "utils",
+    "section": "",
+    "text": "Error kinds for •signal and :: error guards (missing tokens, locked puzzles, and invalid submissions).\n\n%%bpl\n#| export_bpl: true\nAocdError ← \"AocdError\"\nPuzzleLockedError ← \"PuzzleLockedError\"\nDeadTokenError ← \"DeadTokenError\"",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "utils.html#tacit-string-line-record-combinators",
+    "href": "utils.html#tacit-string-line-record-combinators",
+    "title": "utils",
+    "section": "Tacit String, Line, & Record Combinators",
+    "text": "Tacit String, Line, & Record Combinators\nNative tacit BasedPL functions built with trains, ∘, ⍥, ↣, ↢, ᵘ, ¨, and ⍚.\n\n%%bpl\n#| export_bpl: true\n_nl ← ,•ucs 10ₓ\n_cr ← ,•ucs 13ₓ\n_ws ← \" \",•ucs 9 13 10ₓ\n\nbstrip ← •replace↢[\"^\\s+|\\s+$\" \"\"]\nbrstrip_nl ← •replace↢[\"[\\r\\n]+$\" \"\"]\n_lower ← ¯1•c\n\n\n%%bpl\n#| export_bpl: true\nbhas ← ∨/⍷\nbstartswith ← ⊣≡≢↣↑\nbwords ← ~∊↢_ws ↣⊆\n\n\n%%bpl\n#| export_bpl: true\n_bjoin_ne ← (≢⊣) ↓ ∊((⊂⊣),¨⊢)\nbjoin ← (0&lt;≢ᵘ)⍚[\"\" _bjoin_ne]\n\n\n%%bpl\n#| export_bpl: true\n_is_nonempty_str ← (0&lt;≢) ∧ 1=≡\n_split_ne ← 1↣↓¨ ∘ ((=↢_nl)↣⊂) ∘ (_nl,) ∘ (~↢_cr)\n_split_str ← ((0&lt;≢)⍚[(•json \"[]\") _split_ne]) ∘ brstrip_nl\nbsplit_lines ← _is_nonempty_str⍚[((0&lt;≢)⍚[(•json \"[]\") ⊢]) _split_str]\n\nString coercion, structural equality, and keyed record update.\n\n%%bpl\n#| export_bpl: true\nbstr ← {\n  k ← (•storage ω).kind\n  k≡\"character\" ? (0=≢ρω)⊃[ω (,ω)] ;\n  (\"int\" bhas k) ∧ 0=≢ρω ? •json⁻ ω ;\n  (k≡\"rational\") ∧ (0=≢ρω) ∧ ω=⌊ω ? •json⁻ ω ;\n  ⍕ω\n}\n\n\n%%bpl\n#| export_bpl: true\nbeq ← ≡\n\n\n%%bpl\n#| export_bpl: true\nrec_set ← {\n  [k v] ← ω\n  (⊂k) ∊ ι₀α ? r←α ◇ (k⌷r)←v ◇ r ;\n  α,k:v\n}\n\n\n%%bpl\n_assert ← { ω ? $t ; \"assertion failed\" •signal \"ASSERT\" }\n_assert (bstrip \"  hello \",_nl,\" \") ≡ \"hello\"\n_assert (bsplit_lines \"L68\",_nl,\"L30\",_nl,_nl,\"R48\",_nl) ≡ [\"L68\" \"L30\" \"\" \"R48\"]\n_assert (\", \" bjoin [\"aa\" \"bb\" \"cc\"]) ≡ \"aa, bb, cc\"",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "utils.html#pure-native-html-extraction-entity-decoding",
+    "href": "utils.html#pure-native-html-extraction-entity-decoding",
+    "title": "utils",
+    "section": "Pure Native HTML Extraction & Entity Decoding",
+    "text": "Pure Native HTML Extraction & Entity Decoding\nReplaces a full DOM parser with native BasedPL •r, •replace, seeded / fold, 16⊥, and •ucs.\n\n%%bpl\n#| export_bpl: true\n_HEX ← \"0123456789abcdef\"\n_NAMED_ENTITIES ← [[\"&lt;\" \"&lt;\"] [\"&gt;\" \"&gt;\"] [\"&quot;\" \"\"\"\"] [\"&apos;\" \"'\"] [\"&#39;\" \"'\"] [\"&nbsp;\" (,•ucs 160ₓ)] [\"&mdash;\" (,•ucs 8212ₓ)] [\"&ndash;\" (,•ucs 8211ₓ)] [\"&hellip;\" (,•ucs 8230ₓ)] [\"&amp;\" \"&\"]]\n_dec_char ← ,∘•ucs∘↑∘(1⊃•vfi)\n_hex_char ← ,∘•ucs∘(16⊥(_HEXι_lower))\n_unescape_named ← •replace⍨/↢(⌽_NAMED_ENTITIES)\n_strip_tags ← •replace↢[\"(?s)&lt;[^&gt;]+&gt;\" \"\"]\n\n\n%%bpl\n#| export_bpl: true\n_decode_entities ← {\n  m ← ω •r α\n  0=≢m.text ? ω ;\n  um ← ≠m.text\n  ω •replace⍨/ ⌽((um#m.text) {[α ω]}¨ ⍶¨↑¨um#m.groups)\n}\n\n\n%%bpl\n#| export_bpl: true\nunescape_html ← {\n  s ← bstr ω\n  0=≢s ? s ;\n  s ← \"&#([0-9]+);\" (_dec_char _decode_entities) s\n  s ← \"&#[xX]([0-9a-fA-F]+);\" (_hex_char _decode_entities) s\n  _unescape_named s\n}\n\n\n%%bpl\n#| export_bpl: true\n_parse_tag ← { \"character\"≡(•storage ω).kind ? [ω $f] ; ω }\n\ntag_texts ← {\n  [tag strip_ws] ← _parse_tag α\n  gs ← ((bstr ω) •r \"(?is)&lt;\",tag,\"\\b[^&gt;]*&gt;(.*?)&lt;/\",tag,\"&gt;\").groups\n  0=≢gs ? •json \"[]\" ;\n  out ← unescape_html∘_strip_tags¨ ↑¨gs\n  strip_ws ? bstrip¨out ;\n  out\n}\n\n\n%%bpl\n_assert (unescape_html \"a &lt; b &amp; &#65; &#x42;\") ≡ \"a &lt; b & A B\"\n_assert (0⊃(\"pre\" tag_texts \"&lt;article&gt;&lt;pre&gt;&lt;code&gt;L68\",_nl,\"&lt;x&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/article&gt;\")) ≡ \"L68\",_nl,\"&lt;x&gt;\"",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "utils.html#tacit-paths-filesystem-json-io",
+    "href": "utils.html#tacit-paths-filesystem-json-io",
+    "title": "utils",
+    "section": "Tacit Paths, Filesystem, & JSON I/O",
+    "text": "Tacit Paths, Filesystem, & JSON I/O\nTacit expand_path, file_name, is_file, and join_path with •nput/•nget.\n\n%%bpl\n#| export_bpl: true\n_pick_empty ← ⊃⍠[\"fill\":\"\"]\n_get_home ← {\n  env ← •host \"env\"\n  h ← \"HOME\" _pick_empty env\n  0&lt;≢h ? h ;\n  \"USERPROFILE\" _pick_empty env\n}\n\nexpand_path ← ((\"~\"≡⊢) ∨ (\"~/\"bstartswith))⍚[⊢ (_get_home , 1↓)]\n_parent_dir ← (⊢.parent)∘•path∘expand_path\nfile_name ← (⊢.name)∘•path∘expand_path\n_path_kind ← ↑∘(⊢.kind)∘•metadata∘expand_path\n_is_dir ← \"dir\"≡_path_kind\nis_file ← (∊↢[\"file\" \"symlink\"])∘⊂∘_path_kind\n\n\n%%bpl\n#| export_bpl: true\nenv_get ← {\n  env ← •host \"env\"\n  k ← bstr ω\n  (⊂k) ∊ ι₀env ? k⊃env ;\n  ⍬\n} ⊘ {\n  (bstr ω) (⊃⍠[\"fill\":(bstr α)]) •host \"env\"\n}\n\n\n%%bpl\n#| export_bpl: true\njoin_path ← (•replace↢[\"/+\" \"/\"])∘(\"/\"bjoin)∘((0&lt;≢¨)↣#)∘(bstr¨)\n\n\n%%bpl\n#| export_bpl: true\nread_text ← {\n  ep ← expand_path ω\n  ~is_file ep ? ep •signal \"IO\" ;\n  •nget ep\n}\n\n\n%%bpl\n#| export_bpl: true\nwrite_text ← {\n  ep ← expand_path α\n  par ← _parent_dir ep\n  _ ← (0&lt;≢par) {α ? (~_is_dir ω) {α ? •mkdir ω ; 0} ω ; 0} par\n  dir ← (0&lt;≢par)⊃[\".\" par]\n  ep •rename [\"path\":dir \"unique\":1 \"prefix\":\".nbaocd_tmp_\"] •nput bstr ω\n}\n\n\n%%bpl\n#| export_bpl: true\nread_json ← •json∘read_text\nwrite_json ← write_text↢(•json⁻)",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "utils.html#functional-rate-limited-http-fetch-answer-coercion",
+    "href": "utils.html#functional-rate-limited-http-fetch-answer-coercion",
+    "title": "utils",
+    "section": "Functional Rate-Limited HTTP (•fetch) & Answer Coercion",
+    "text": "Functional Rate-Limited HTTP (•fetch) & Answer Coercion\nRate-limited http_get/http_post via •fetch, form encoding, and answer coerce.\n\n%%bpl\n#| export_bpl: true\n_BASE_HEADERS ← [\"User-Agent\":\"github.com/AnswerDotAI/nbaocd nbaocd/0.1.0\"]\n\n_HEX_UPPER ← \"0123456789ABCDEF\"\n_UNRESERVED_BYTES ← \"UTF-8\" •ucs ∊[$a (¯1•c $a) $d \"-_.~\"]\n_hex_byte ← (⊂∘(\"%\",)∘(_HEX_UPPERι⁻)∘(16 16⊤))⁰\n_sel_byte ← (⊽∘~∘(∊↢_UNRESERVED_BYTES)) - (=↢32ₓ)\n_percent_encode ← (0&lt;≢)⍚[\"\" (∊∘(_sel_byte⍚[(⊂•ucs)⁰ (⊂\"+\") _hex_byte])∘(\"UTF-8\"•ucs))]\n_pair_eq ← (⊣,\"=\",⊢)⍥_percent_encode\n\n_http_max_t ← 3.0\n_http_cooloff ← 0.16\n_http_history ← 4ρ(•time 0) - _http_max_t\n\n\n%%bpl\n#| export_bpl: true\nform_encode ← {\n  ks ← ι₀ω\n  0=≢ks ? \"\" ;\n  \"&\" bjoin (bstr¨ks) _pair_eq¨ bstr¨:ω\n}\n\n\n%%bpl\n#| export_bpl: true\n_rate_limit ← {\n  now ← •time 0\n  (now - ↑_http_history) &lt; _http_max_t ? •delay _http_cooloff ◇ _http_cooloff(10.0⌊⊽)← ◇ _http_history ⊢← (1↓_http_history),now ;\n  _http_history ⊢← (1↓_http_history),now\n}\n\n\n%%bpl\n#| export_bpl: true\n_headers ← {\n  [tok extra] ← ω\n  hdrs ← (tok≡⍬) {α ? _BASE_HEADERS ; _BASE_HEADERS rec_set [\"Cookie\" (\"session=\",bstr tok)]} 0\n  extra≡⍬ ? hdrs ;\n  hdrs rec_set⍨/ ⌽((ι₀extra) {[α (bstr ω)]}¨ :extra)\n}\n\n\n%%bpl\n#| export_bpl: true\nhttp_get ← {\n  α ← ⍬\n  _rate_limit 0\n  [\"headers\":(_headers [α ⍬])] •fetch bstr ω\n}\n\n\n%%bpl\n#| export_bpl: true\nhttp_post ← {\n  [tok fields] ← α\n  _rate_limit 0\n  [\"headers\":(_headers [tok [\"Content-Type\":\"application/x-www-form-urlencoded\"]]) ; \"body\":(form_encode fields)] •fetch bstr ω\n}\n\n\n%%bpl\n#| export_bpl: true\ncoerce ← {\n  k ← (•storage ω).kind\n  (k≡\"character\") ∧ 1&lt;≢ρω ? \"Failed to coerce value to str\" •signal AocdError ;\n  k≡\"character\" ? (0=≢ρω)⊃[ω (,ω)] ;\n  k≡\"bool\" ? \"Failed to coerce bool value to str\" •signal AocdError ;\n  (0&lt;≢ρω) ∧ ~∧/1=ρω ? \"Failed to coerce value to str\" •signal AocdError ;\n  v ← ↑,ω\n  kv ← (•storage v).kind\n  kv≡\"bool\" ? \"Failed to coerce bool value to str\" •signal AocdError ;\n  \"int\" bhas kv ? •json⁻ v ;\n  (kv≡\"rational\") ∧ v=⌊v ? •json⁻ v ;\n  (\"float\" bhas kv) ∧ (v=v) ∧ (∞&gt;|v) ∧ v=⌊v ? •json⁻ ⌊ₓv ;\n  \"complex\" bhas kv ? [re im]←∨v ◇ ((im=0) ∧ (re=re) ∧ (∞&gt;|re) ∧ re=⌊re) {α ? •json⁻ ⌊ₓω ; \"Failed to coerce value to str\" •signal AocdError} re ;\n  \"Failed to coerce value to str\" •signal AocdError\n}\n\n\n%%bpl\n_assert (form_encode [\"level\":\"1\" \"answer\":\"hello world+1\"]) ≡ \"level=1&answer=hello+world%2B1\"\n_assert (coerce 42ₓ) ≡ \"42\"\n_assert (coerce 42.0) ≡ \"42\"\n_assert (coerce 42j0) ≡ \"42\"\n_assert {AocdError :: $t ◇ _ ← coerce $t ◇ $f} 0",
+    "crumbs": [
+      "utils"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "nbaocd",
+    "section": "",
+    "text": "nbaocd is a native BasedPL port of baocd for Advent of Code puzzle data and answer submission.",
+    "crumbs": [
+      "nbaocd"
+    ]
+  },
+  {
+    "objectID": "index.html#installation",
+    "href": "index.html#installation",
+    "title": "nbaocd",
+    "section": "Installation",
+    "text": "Installation\npip install git+https://github.com/AnswerDotAI/nbaocd.git",
+    "crumbs": [
+      "nbaocd"
+    ]
+  },
+  {
+    "objectID": "index.html#setup",
+    "href": "index.html#setup",
+    "title": "nbaocd",
+    "section": "Setup",
+    "text": "Setup\n\nLog in to Advent of Code\nOpen browser Dev Tools and copy the session cookie.\nSet it as AOC_SESSION in your SolveIt secrets (or environment, or save it to ~/.config/aocd/token).",
+    "crumbs": [
+      "nbaocd"
+    ]
+  },
+  {
+    "objectID": "index.html#usage",
+    "href": "index.html#usage",
+    "title": "nbaocd",
+    "section": "Usage",
+    "text": "Usage\nIn SolveIt or Jupyter, load the extension once (this registers %%bpl and calls •load on the installed nbaocd.bpl):\n%load_ext nbaocd\n\nGet Data\n%%bpl\np ← get_puzzle [\"day\":1 \"year\":2026]\nlines ← p.input_data 0\nex ← p.example 0\np.desc 0   ⍝ or p.desc 1 / p.desc 2\n\n\nSubmit\n%%bpl\np.submit answer\np.input_data 0 returns a native BPL array of split lines. For the raw text format use p.raw_input_data 0.\n\n\nStandalone BPL (•load)\nIn the bpl CLI or BPL Jupyter kernel, load nbaocd.bpl directly with •load (get the installed path via python -c \"import nbaocd; print(nbaocd.PATH)\"):\n[get_puzzle:] ← •load \"path/to/nbaocd.bpl\"",
+    "crumbs": [
+      "nbaocd"
+    ]
+  },
+  {
+    "objectID": "core.html",
+    "href": "core.html",
+    "title": "core",
+    "section": "",
+    "text": "%%bpl\n#| export_bpl: true\n_u ← •load \"../nbaocd/utils.bpl\"\n_http_get ← _u.http_get\n_http_post ← _u.http_post",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#cache-directories-tacit-helpers",
+    "href": "core.html#cache-directories-tacit-helpers",
+    "title": "core",
+    "section": "Cache Directories & Tacit Helpers",
+    "text": "Cache Directories & Tacit Helpers\n\n%%bpl\n#| export_bpl: true\nAOCD_DATA_DIR ← _u.expand_path \"~/.config/aocd\" _u.env_get \"AOCD_DIR\"\nAOCD_CONFIG_DIR ← _u.expand_path AOCD_DATA_DIR _u.env_get \"AOCD_CONFIG_DIR\"\nEST_OFFSET ← ¯5 × 3600\nNON_ANSWER ← [\"\" \"None\" ⍬]\n_token_map ← ⍬\n\n_norm_part ← (¯1•c) ∘ (•replace↢[\"2\" \"b\"]) ∘ (•replace↢[\"1\" \"a\"])\n_wait_groups ← (⊢.groups) ∘ (•r↢\"You have (?:(\\d+)m )?(\\d+)s left to wait\")\n_norm_social ← (•replace↢[\"https://www.reddit.com/u/\" \"reddit/\"]) ∘ (•replace↢[\"https://github.com/\" \"github/\"]) ∘ (•replace↢[\"https://twitter.com/\" \"twitter/\"]) ∘ (\"Link to \"↣,)⁻\n_now_iso ← ([\"pattern\":\"%Y-%m-%d %H:%M:%S-05:00\" \"zone\":EST_OFFSET]↣•date⁻) ∘ •time\n_DESC_OPEN ← \"&lt;style&gt;.aoc h2{font-weight:700;font-size:1.15em;margin:.75em 0 .4em}.aoc p,.aoc ul,.aoc pre{margin:.5em 0}.aoc ul{list-style:disc;padding-left:1.5em}.aoc em{font-style:italic;font-weight:600}&lt;/style&gt;&lt;div class=\"\"aoc\"\"&gt;\"\n_desc_arts ← (⊢.text)∘(•r↢\"(?s)&lt;article class=\"\"day-desc\"\"&gt;.*?&lt;/article&gt;\")\n_pick_desc ← ⊣⍚[(∊∘⊢) ((0↣⊃⍠[\"fill\":\"\"])∘⊢) ((1↣⊃⍠[\"fill\":\"&lt;p&gt;Part 2 not unlocked yet.&lt;/p&gt;\"])∘⊢)]\n_parse_desc ← (\"text/html\"↣•mime)∘(,↢\"&lt;/div&gt;\")∘(_DESC_OPEN↣,)∘(_pick_desc↢_desc_arts)\n\n\n%%bpl\n#| export_bpl: true\n_is_non_answer ← (∊↢NON_ANSWER)⊂\n_is_rec ← { 0=≢ρω ? $f ; (•storage ι₀ω).kind ≡ \"mixed\" }\n\n_opt_get ← {\n  [k d] ← ω\n  ~_is_rec α ? d ;\n  (⊂k) ∊ ι₀α ? k⊃α ;\n  d\n}\n\n\n%%bpl\n#| export_bpl: true\nis_final_day ← {[y d] ← ⌊ₓω ◇ d = (y≥2025ₓ)⊃25 12ₓ}",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#token-discovery-shared-aocd-cache-directory",
+    "href": "core.html#token-discovery-shared-aocd-cache-directory",
+    "title": "core",
+    "section": "Token Discovery & Shared aocd Cache Directory",
+    "text": "Token Discovery & Shared aocd Cache Directory\n\n%%bpl\n#| export_bpl: true\n_tok_file ← {\n  tok_f ← _u.join_path [AOCD_CONFIG_DIR \"token\"]\n  ws ← {\"IO\" :: •json \"[]\" ◇ _u.bwords _u.read_text ω} tok_f\n  0&lt;≢ws ? ↑ws ;\n  (\"Missing AoC session token: set AOC_SESSION or save it to \",tok_f) •signal _u.AocdError\n}\n\ndefault_token ← {\n  ck ← _u.env_get \"AOC_SESSION\"\n  ck≢⍬ ? s←_u.bstrip ck ◇ (0&lt;≢s) {α ? s ; _tok_file 0} 0 ;\n  _tok_file 0\n}\n\n\n%%bpl\n#| export_bpl: true\nget_owner ← {\n  tok ← _u.bstr ω\n  dead ← \"the auth token ...\",(¯4↑tok),\" is dead\"\n  resp ← tok _http_get \"https://adventofcode.com/settings\"\n  (200ₓ≠⌊ₓresp.status) ∨ (\"[Log In]\" _u.bhas resp.body) ? dead •signal _u.DeadTokenError ;\n  codes ← \"code\" _u.tag_texts resp.body\n  0=≢codes ? dead •signal _u.DeadTokenError ;\n  ~(\"-\" _u.bhas ↑codes) ? dead •signal _u.DeadTokenError ;\n  id_m ← (↑codes) •r \"-([^\\s-]+)\"\n  0=≢id_m.groups ? dead •signal _u.DeadTokenError ;\n  userid ← [0 0]⊃id_m.groups\n  link_m ← resp.body •r \"Link to ([^\\s&lt;]+)\"\n  goog_m ← resp.body •r \"googleusercontent\\.com[^&gt;]*&gt;([^&lt;]+)\"\n  _social ← {\n    0&lt;≢link_m.text ? parts ← (_norm_social ↑link_m.text) •r \"^([^/]+)/(.+)$\" ◇ (0&lt;≢parts.groups) {α ? 0⊃parts.groups ; [\"unknown\" \"unknown\"]} 0 ;\n    0&lt;≢goog_m.groups ? [\"google\" (_u.unescape_html [0 0]⊃goog_m.groups)] ;\n    [\"unknown\" \"unknown\"]\n  }\n  [auth_src username] ← _social 0\n  \".\" _u.bjoin [auth_src username userid]\n}\n\n\n%%bpl\n#| export_bpl: true\nuser_id ← {\n  tok ← _u.bstr ω\n  p ← _u.join_path [AOCD_CONFIG_DIR \"token2id.json\"]\n  _ ← (_token_map≡⍬) {α ? _token_map ⊢← {\"IO\" :: •json \"{}\" ◇ _u.read_json ω} p ; 0} 0\n  (⊂tok) ∊ ι₀_token_map ? tok⊃_token_map ;\n  owner ← get_owner tok\n  _token_map ⊢← _token_map _u.rec_set [tok owner]\n  p _u.write_json _token_map\n  owner\n}\n\n\n%%bpl\n#| export_bpl: true\n_ydt ← {\n  [y d] ← ⌊ₓ 2↑ω\n  tok ← (3≤≢ω) {α ? _u.bstr ω₂ ; default_token 0} ω\n  [y d tok]\n}\n\npuzzle_url ← {[y d] ← ⌊ₓω ◇ \"https://adventofcode.com/\",(•json⁻ y),\"/day/\",•json⁻ d}\n\n\n%%bpl\n#| export_bpl: true\npuzzle_paths ← {\n  [y d tok] ← _ydt ω\n  stem ← (•json⁻ y),\"_\",¯2↑\"0\",•json⁻ d\n  mdir ← _u.join_path [AOCD_DATA_DIR (user_id tok)]\n  [\"input_data\":(_u.join_path [mdir (stem,\"_input.txt\")]) ; \"answer_a\":(_u.join_path [mdir (stem,\"a_answer.txt\")]) ; \"answer_b\":(_u.join_path [mdir (stem,\"b_answer.txt\")]) ; \"submit_results\":(_u.join_path [mdir (stem,\"_post.json\")]) ; \"prose0\":(_u.join_path [AOCD_DATA_DIR \"prose\" (stem,\"_prose.0.html\")]) ; \"prose1\":(_u.join_path [mdir (stem,\"_prose.1.html\")]) ; \"prose2\":(_u.join_path [mdir (stem,\"_prose.2.html\")])]\n}",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#functional-puzzle-operations",
+    "href": "core.html#functional-puzzle-operations",
+    "title": "core",
+    "section": "Functional Puzzle Operations",
+    "text": "Functional Puzzle Operations\n\n%%bpl\n#| export_bpl: true\nraw_input_data ← {\n  [y d tok] ← _ydt ω\n  p ← (puzzle_paths [y d tok]).input_data\n  _u.is_file p ? _u.brstrip_nl _u.read_text p ;\n  url ← (puzzle_url [y d]),\"/input\"\n  resp ← tok _http_get url\n  st ← ⌊ₓresp.status\n  st=404ₓ ? ((•json⁻ y),\"/\",(¯2↑\"0\",•json⁻ d),\" not available yet\") •signal _u.PuzzleLockedError ;\n  st≥400ₓ ? (\"HTTP \",(•json⁻ st),\" at \",url) •signal _u.AocdError ;\n  p _u.write_text resp.body\n  _u.brstrip_nl resp.body\n}\n\n\n%%bpl\n#| export_bpl: true\n_save_answer ← {\n  [y d val part tok] ← ω\n  p ← (\"answer_\",part) ⊃ puzzle_paths [y d tok]\n  txt ← _u.bstrip _u.bstr val\n  ~_u.is_file p ? p _u.write_text txt ;\n  txt ≡ _u.read_text p ? 0 ;\n  p _u.write_text txt\n}\n\n\n%%bpl\n#| export_bpl: true\n_request_prose ← {\n  [y d tok] ← _ydt ω\n  url ← puzzle_url [y d]\n  resp ← tok _http_get url\n  st ← ⌊ₓresp.status\n  st≠200ₓ ? (\"HTTP \",(•json⁻ st),\" at \",url) •signal _u.AocdError ;\n  text ← resp.body\n  paths ← puzzle_paths [y d tok]\n  ans_m ← (text •r \"Your puzzle answer was &lt;code&gt;([^&lt;]+)&lt;/code&gt;\").groups\n  \"Both parts of this puzzle are complete!\" _u.bhas text ? _ ← (~_u.is_file paths.prose2) {α ? paths.prose2 _u.write_text ω ; 0} text ◇ _ ← (1≤≢ans_m) {α ? _save_answer [y d (_u.unescape_html [0 0]⊃ans_m) \"a\" tok] ; 0} 0 ◇ _ ← ((2≤≢ans_m) ∧ ~is_final_day [y d]) {α ? _save_answer [y d (_u.unescape_html [1 0]⊃ans_m) \"b\" tok] ; 0} 0 ◇ text ;\n  \"The first half of this puzzle is complete!\" _u.bhas text ? _ ← (~_u.is_file paths.prose1) {α ? paths.prose1 _u.write_text ω ; 0} text ◇ _ ← (1≤≢ans_m) {α ? _save_answer [y d (_u.unescape_html [0 0]⊃ans_m) \"a\" tok] ; 0} 0 ◇ text ;\n  (~_u.is_file paths.prose0) ∧ (\"Advent of Code\" _u.bhas text) ? paths.prose0 _u.write_text text ◇ text ;\n  text\n}\n\n\n%%bpl\n#| export_bpl: true\npuzzle_prose ← {\n  [y d tok] ← _ydt ω\n  paths ← puzzle_paths [y d tok]\n  _u.is_file paths.prose2 ? _u.read_text paths.prose2 ;\n  _u.is_file paths.prose1 ? _u.read_text paths.prose1 ;\n  _u.is_file paths.prose0 ? _u.read_text paths.prose0 ;\n  _request_prose [y d tok]\n}\n\n\n%%bpl\n#| export_bpl: true\npuzzle_title ← {\n  [y d tok] ← _ydt ω\n  h_2 ← [\"h2\" $t] _u.tag_texts puzzle_prose [y d tok]\n  0=≢h_2 ? \"heading not found\" •signal _u.AocdError ;\n  pfx ← \"--- Day \",(•json⁻ d),\": \"\n  \"DOMAIN\" :: (\"unexpected h2 text: \",↑h_2) •signal _u.AocdError\n  (,↢\" ---\")⁻ pfx ,⁻ ↑h_2\n}\n\n\n%%bpl\n#| export_bpl: true\n_part_idx ← {\n  ω≡⍬ ? 0ₓ ;\n  i ← [\"0\" \"a\" \"b\"] ι ⊂_norm_part _u.bstr ω\n  i&lt;3 ? i ;\n  \"part must be 0, 1, 2, \"\"a\"\", \"\"b\"\", or ⍬\" •signal _u.AocdError\n}\n\npuzzle_desc ← {\n  α ← 0ₓ\n  [y d tok] ← _ydt ω\n  idx ← _part_idx α\n  url ← puzzle_url [y d]\n  resp ← tok _http_get url\n  st ← ⌊ₓresp.status\n  st≠200ₓ ? (\"HTTP \",(•json⁻ st),\" at \",url) •signal _u.AocdError ;\n  idx _parse_desc resp.body\n}\n\n\n%%bpl\n#| export_bpl: true\n_last_code_word ← {\n  0=≢ω ? ⍬ ;\n  ws ← _u.bwords ω₋₁\n  0=≢ws ? ⍬ ;\n  ws₋₁\n}\n\npuzzle_examples ← {\n  [y d tok] ← _ydt ω\n  arts ← ((puzzle_prose [y d tok]) •r \"(?is)&lt;article\\b[^&gt;]*&gt;(.*?)&lt;/article&gt;\").groups\n  0=≢arts ? •json \"[]\" ;\n  art_a ← [0 0]⊃arts\n  pres ← \"pre\" _u.tag_texts art_a\n  0=≢pres ? •json \"[]\" ;\n  ans_a ← _last_code_word \"code\" _u.tag_texts art_a\n  ans_b ← ((2≤≢arts) ∧ ~is_final_day [y d]) {α ? _last_code_word \"code\" _u.tag_texts [1 0]⊃arts ; ⍬} 0\n  [[\"input_data\":(_u.bsplit_lines ↑pres) ; \"answer_a\":ans_a ; \"answer_b\":ans_b ; \"answers\":[ans_a ans_b]]]\n}\n\n\n%%bpl\n#| export_bpl: true\npuzzle_answer ← {\n  [y d part tok] ← ω\n  y ← ⌊ₓy ◇ d ← ⌊ₓd ◇ tok ← _u.bstr tok\n  (is_final_day [y d]) ∧ (part≡\"b\") ? \"\" ;\n  p ← (\"answer_\",part) ⊃ puzzle_paths [y d tok]\n  _u.is_file p ? _u.bstrip _u.read_text p ;\n  _ ← _request_prose [y d tok]\n  _u.is_file p ? _u.bstrip _u.read_text p ;\n  ⍬\n}\n\n\n%%bpl\n#| export_bpl: true\nsubmit_results ← {\n  p ← (puzzle_paths ω).submit_results\n  _u.is_file p ? _u.read_json p ;\n  •json \"[]\"\n}\n\n\n%%bpl\n#| export_bpl: true\n_parse_int ← {\n  0=≢(ω •r \"^-?\\d+$\").text ? ⍬ ;\n  [ok ns] ← •vfi ω\n  (1=≢ok) ∧ ↑ok ? ⌊ₓ↑ns ;\n  ⍬\n}\n\n_gt_prev ← { α≡⍬ ? $t ; p ← _parse_int ω ◇ p≡⍬ ? $t ; α &gt; p }\n_lt_prev ← { α≡⍬ ? $t ; p ← _parse_int ω ◇ p≡⍬ ? $t ; α &lt; p }\n_say ← { α ? 0 ; ⎕← ω }\n\nsubmit_answer ← {\n  α ← ⍬:⍬\n  [y d val] ← ω\n  y ← ⌊ₓy ◇ d ← ⌊ₓd\n  _is_non_answer val ? \"cowardly refusing to submit non-answer\" •signal _u.AocdError ;\n  tok_opt ← α _opt_get [\"token\" ⍬]\n  tok ← (tok_opt≡⍬) {α ? default_token 0 ; _u.bstr tok_opt} 0\n  part_opt ← α _opt_get [\"part\" ⍬]\n  reopen ← α _opt_get [\"reopen\" $t]\n  quiet ← α _opt_get [\"quiet\" $f]\n  v_arr ← _u.coerce val\n  part ← (part_opt≡⍬) {α ? ((puzzle_answer [y d \"a\" tok])≡⍬)⊃[\"b\" \"a\"] ; part_opt} 0\n  p_arr ← _norm_part _u.bstr part\n  ~((⊂p_arr) ∊ [\"a\" \"b\"]) ? \"part must be \"\"a\"\" or \"\"b\"\"\" •signal _u.AocdError ;\n  v_int ← _parse_int v_arr\n  hist ← submit_results [y d tok]\n  _check_hist ← {\n    i ← ω\n    i≥≢hist ? $t ;\n    res ← i⊃hist\n    res.part ≢ p_arr ? ∇ ≥i ;\n    msg ← res.message\n    (\"You gave an answer too recently\" _u.bstartswith msg) ∨ (\"You don't seem to be solving the right level\" _u.bstartswith msg) ? ∇ ≥i ;\n    pv ← res.value\n    (\"That's the right answer\" _u.bstartswith msg) ∧ (v_arr ≢ pv) ? _ ← quiet _say \"Refusing '\",v_arr,\"': part \",p_arr,\" already solved with '\",pv,\"'.\" ◇ $f ;\n    (\"your answer is too high\" _u.bhas msg) ∧ (v_int _gt_prev pv) ? _ ← quiet _say \"Refusing '\",v_arr,\"': '\",pv,\"' was already too high.\" ◇ $f ;\n    (\"your answer is too low\" _u.bhas msg) ∧ (v_int _lt_prev pv) ? _ ← quiet _say \"Refusing '\",v_arr,\"': '\",pv,\"' was already too low.\" ◇ $f ;\n    pv ≡ v_arr ? _ ← quiet _say \"Refusing duplicate '\",v_arr,\"': \",msg ◇ $f ;\n    ∇ ≥i\n  }\n  ~_check_hist 0ₓ ? ⍬ ;\n  (p_arr≡\"b\") ∧ (v_arr ≡ puzzle_answer [y d \"a\" tok]) ? (\"cowardly refusing to submit \",v_arr,\" for part b, because that was the answer for part a\") •signal _u.AocdError ;\n  prev ← puzzle_answer [y d p_arr tok]\n  (prev≢⍬) ∧ 0&lt;≢prev ? _ ← quiet _say \"Part \",p_arr,\" already solved with '\",prev,\"'\" ◇ ⍬ ;\n  url ← (puzzle_url [y d]),\"/answer\"\n  resp ← [tok [\"level\":((p_arr≡\"a\")⊃\"2\" \"1\") ; \"answer\":v_arr]] _http_post url\n  st ← ⌊ₓresp.status\n  st≠200ₓ ? (\"HTTP \",(•json⁻ st),\" at \",url) •signal _u.AocdError ;\n  \"[Log In]\" _u.bhas resp.body ? (\"the auth token ...\",(¯4↑tok),\" is dead\") •signal _u.DeadTokenError ;\n  arts ← [\"article\" $t] _u.tag_texts resp.body\n  0=≢arts ? \"Could not parse submission response &lt;article&gt;\" •signal _u.AocdError ;\n  message ← ↑arts\n  p_log ← (puzzle_paths [y d tok]).submit_results\n  prev_hist ← (_u.is_file p_log) {α ? _u.read_json ω ; •json \"[]\"} p_log\n  p_log _u.write_json prev_hist , ⊂[\"part\":p_arr ; \"value\":v_arr ; \"when\":(_now_iso 0) ; \"message\":message]\n  \"That's the right answer\" _u.bhas message ? _ ← (~((is_final_day [y d]) ∧ (p_arr≡\"b\"))) {α ? _save_answer [y d v_arr p_arr tok] ; 0} 0 ◇ _ ← (reopen ∧ ~quiet) {α ? ⎕← (puzzle_url [y d]),\"#part2\" ; 0} 0 ◇ _ ← quiet _say message ◇ resp ;\n  \"You gave an answer too recently\" _u.bhas message ? wgrps ← _wait_groups message ◇ (0&lt;≢wgrps) {α ? [m_a s_a] ← 0⊃wgrps ◇ secs ← (⌊ₓ↑1⊃•vfi⁝s_a) + (0&lt;≢m_a) {α ? 60ₓ×⌊ₓ↑1⊃•vfi⁝m_a ; 0ₓ} 0 ◇ •delay secs ◇ [\"part\":p_arr ; \"token\":tok ; \"reopen\":reopen ; \"quiet\":quiet] submit_answer [y d v_arr] ; _ ← quiet _say message ◇ resp} 0 ;\n  _ ← quiet _say message\n  resp\n}",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#puzzle",
+    "href": "core.html#puzzle",
+    "title": "core",
+    "section": "Puzzle",
+    "text": "Puzzle\n\n%%bpl\n#| export_bpl: true\n_on ← {⍹ ⍶}\n_p_example ← {exs ← puzzle_examples ω ◇ 0&lt;≢exs ? (0⊃exs).input_data ; •json \"[]\"}\n_p_ans ← {a ← puzzle_answer ω ◇ a≡⍬ ? (\"answer_\",ω₂) •signal _u.AocdError ; a}\n_p_answers ← {[y d tok] ← ω ◇ [(_p_ans [y d \"a\" tok]) (_p_ans [y d \"b\" tok])]}\n_p_desc ← {ω puzzle_desc ⍶}\n_p_submit ← {[y d tok] ← ⍶ ◇ α ← ⍬:⍬ ◇ (α _u.rec_set [\"token\" tok]) submit_answer [y d ω]}\n\nPuzzle ← {\n  is_rec ← _is_rec ω\n  y ← ⌊ₓ (is_rec {α ? ω.year ; ω₀} ω)\n  d ← ⌊ₓ (is_rec {α ? ω.day ; ω₁} ω)\n  tok_raw ← is_rec {α ? ω _opt_get [\"token\" ⍬] ; (3≤≢ω) {α ? ω₂ ; ⍬} ω} ω\n  tok ← (tok_raw≡⍬) {α ? default_token 0 ; _u.bstr tok_raw} 0\n  ydt ← [y d tok]\n  [\"year\":y ; \"day\":d ; \"token\":tok ; \"url\":(puzzle_url [y d]) ; \"paths\":(ydt _on puzzle_paths) ; \"raw_input_data\":(ydt _on raw_input_data) ; \"input_data\":(ydt _on (_u.bsplit_lines∘raw_input_data)) ; \"title\":(ydt _on puzzle_title) ; \"desc\":(ydt _p_desc) ; \"examples\":(ydt _on puzzle_examples) ; \"example\":(ydt _on _p_example) ; \"submit_results\":(ydt _on submit_results) ; \"answer_a\":([y d \"a\" tok] _on _p_ans) ; \"answer_b\":([y d \"b\" tok] _on _p_ans) ; \"answers\":(ydt _on _p_answers) ; \"answered_a\":([y d \"a\" tok] _on (⍬≢puzzle_answer)) ; \"answered_b\":([y d \"b\" tok] _on (⍬≢puzzle_answer)) ; \"submit\":(ydt _p_submit)]\n}\n\n\nTests\n\n%%bpl\n_assert ← { ω ? $t ; \"assertion failed\" •signal \"ASSERT\" }\n_orig_data ← AOCD_DATA_DIR\n_orig_cfg ← AOCD_CONFIG_DIR\n_orig_map ← _token_map\n_orig_get ← _http_get\n_orig_post ← _http_post\n_tmp_root ← [\"unique\":1 \"prefix\":\"nbaocd_puz_\"] •mkdir •host \"temp\"\n_restore_arrs ← {\n  AOCD_DATA_DIR ⊢← _orig_data\n  AOCD_CONFIG_DIR ⊢← _orig_cfg\n  _token_map ⊢← _orig_map\n  [\"recurse\":1] •remove _tmp_root\n}\n_nl ← ,•ucs 10ₓ\n_prose ← \"&lt;header&gt;AoC&lt;/header&gt;&lt;article class=\"\"day-desc\"\"&gt;&lt;h2&gt;--- Day 1: Secret Entrance ---&lt;/h2&gt;&lt;pre&gt;&lt;code&gt;L68\",_nl,\"R48\",_nl,\"&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;Ans &lt;code&gt;3&lt;/code&gt;&lt;/p&gt;&lt;/article&gt;&lt;p&gt;extra&lt;/p&gt;&lt;article class=\"\"day-desc\"\"&gt;&lt;h2&gt;--- Part Two ---&lt;/h2&gt;&lt;p&gt;Next &lt;code&gt;7&lt;/code&gt;&lt;/p&gt;&lt;/article&gt;\"\n_routes ← [\"https://adventofcode.com/settings\":[200ₓ \"&lt;code&gt;ownerproof-42-1-a&lt;/code&gt;&lt;span&gt;Link to https://github.com/bpl&lt;/span&gt;\"] ; \"https://adventofcode.com/2025/day/1/input\":[200ₓ (\"L68\",_nl,\"R48\",_nl)] ; \"https://adventofcode.com/2025/day/1\":[200ₓ _prose] ; \"https://adventofcode.com/2025/day/2\":[200ₓ \"&lt;article class=\"\"day-desc\"\"&gt;&lt;h2&gt;Only P1&lt;/h2&gt;&lt;/article&gt;\"]]\nAOCD_DATA_DIR ← _tmp_root\nAOCD_CONFIG_DIR ← _tmp_root\n_token_map ← ⍬\n_http_get ← { r ← ω⊃_routes ◇ [\"status\":r₀ ; \"body\":r₁] }\n_http_post ← { [\"status\":200ₓ ; \"body\":\"&lt;article&gt;&lt;p&gt;That's the right answer!&lt;/p&gt;&lt;/article&gt;\"] }\n_run_tests ← {\n  ∞ :: {_restore_arrs 0 ◇ •signal ω} $e\n  p ← Puzzle [2025ₓ 1ₓ \"live_tok_9999\"]\n  _assert (p.input_data 0) ≡ [\"L68\" \"R48\"]\n  _assert (p.title 0) ≡ \"Secret Entrance\"\n  dh ← \"text/html\" ⊃ •mime p.desc 0\n  _assert \"&lt;style&gt;.aoc h2{\" _u.bhas dh\n  _assert \"&lt;div class=\"\"aoc\"\"&gt;&lt;article class=\"\"day-desc\"\"&gt;\" _u.bhas dh\n  _assert \"--- Part Two ---\" _u.bhas dh\n  _assert ~(\"&lt;header&gt;\" _u.bhas dh)\n  _assert ~(\"&lt;p&gt;extra&lt;/p&gt;\" _u.bhas dh)\n  d_1 ← \"text/html\" ⊃ •mime p.desc 1\n  d_2 ← \"text/html\" ⊃ •mime p.desc 2\n  _assert (\"Secret Entrance\" _u.bhas d_1) ∧ ~(\"Part Two\" _u.bhas d_1)\n  _assert (\"Part Two\" _u.bhas d_2) ∧ ~(\"Secret Entrance\" _u.bhas d_2)\n  _assert (\"text/html\" ⊃ •mime p.desc \"b\") ≡ d_2\n  p_2 ← Puzzle [2025ₓ 2ₓ \"live_tok_9999\"]\n  _assert \"&lt;p&gt;Part 2 not unlocked yet.&lt;/p&gt;\" _u.bhas \"text/html\" ⊃ •mime p_2.desc 2\n  _assert {_u.AocdError :: $t ◇ _ ← p.desc 3 ◇ $f} 0\n  _assert (0⊃p.examples 0).input_data ≡ [\"L68\" \"R48\"]\n  _assert (p.example 0) ≡ [\"L68\" \"R48\"]\n  _ ← [\"reopen\":$f \"quiet\":$t] p.submit 10ₓ\n  _assert (p.answer_a 0) ≡ \"10\"\n  _assert (p.answered_a 0) ≡ $t\n  _restore_arrs 0\n  $t\n}\n_ok ← _run_tests 0\n_http_get ← _orig_get\n_http_post ← _orig_post\n_assert _ok",
+    "crumbs": [
+      "core"
+    ]
+  }
+]
