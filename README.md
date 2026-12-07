@@ -32,7 +32,7 @@ In SolveIt or Jupyter, load the extension once (this registers `%%bpl` and calls
 p ← get_puzzle ["day":1 "year":2026]
 lines ← p.input_data 0
 ex ← p.example 0
-p.desc 0
+p.desc 0   ⍝ or p.desc 1 / p.desc 2
 ```
 
 ### Submit

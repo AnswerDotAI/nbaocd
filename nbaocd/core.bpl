@@ -15,7 +15,9 @@ _wait_groups ← (⊢.groups) ∘ (•r↢"You have (?:(\d+)m )?(\d+)s left to w
 _norm_social ← (•replace↢["https://www.reddit.com/u/" "reddit/"]) ∘ (•replace↢["https://github.com/" "github/"]) ∘ (•replace↢["https://twitter.com/" "twitter/"]) ∘ ("Link to "↣,)⁻
 _now_iso ← (["pattern":"%Y-%m-%d %H:%M:%S-05:00" "zone":EST_OFFSET]↣•date⁻) ∘ •time
 _DESC_OPEN ← "<style>.aoc h2{font-weight:700;font-size:1.15em;margin:.75em 0 .4em}.aoc p,.aoc ul,.aoc pre{margin:.5em 0}.aoc ul{list-style:disc;padding-left:1.5em}.aoc em{font-style:italic;font-weight:600}</style><div class=""aoc"">"
-_parse_desc ← ("text/html"↣•mime)∘(,↢"</div>")∘(_DESC_OPEN↣,)∘∊∘(⊢.text)∘(•r↢"(?s)<article class=""day-desc"">.*?</article>")
+_desc_arts ← (⊢.text)∘(•r↢"(?s)<article class=""day-desc"">.*?</article>")
+_pick_desc ← ⊣⍚[(∊∘⊢) ((0↣⊃⍠["fill":""])∘⊢) ((1↣⊃⍠["fill":"<p>Part 2 not unlocked yet.</p>"])∘⊢)]
+_parse_desc ← ("text/html"↣•mime)∘(,↢"</div>")∘(_DESC_OPEN↣,)∘(_pick_desc↢_desc_arts)
 
 _is_non_answer ← (∊↢NON_ANSWER)⊂
 _is_rec ← { 0=≢ρω ? $f ; (•storage ι₀ω).kind ≡ "mixed" }
@@ -145,13 +147,22 @@ puzzle_title ← {
   (,↢" ---")⁻ pfx ,⁻ ↑h_2
 }
 
+_part_idx ← {
+  ω≡⍬ ? 0ₓ ;
+  i ← ["0" "a" "b"] ι ⊂_norm_part _u.bstr ω
+  i<3 ? i ;
+  "part must be 0, 1, 2, ""a"", ""b"", or ⍬" •signal _u.AocdError
+}
+
 puzzle_desc ← {
+  α ← 0ₓ
   [y d tok] ← _ydt ω
+  idx ← _part_idx α
   url ← puzzle_url [y d]
   resp ← tok _http_get url
   st ← ⌊ₓresp.status
   st≠200ₓ ? ("HTTP ",(•json⁻ st)," at ",url) •signal _u.AocdError ;
-  _parse_desc resp.body
+  idx _parse_desc resp.body
 }
 
 _last_code_word ← {
@@ -256,6 +267,7 @@ _on ← {⍹ ⍶}
 _p_example ← {exs ← puzzle_examples ω ◇ 0<≢exs ? (0⊃exs).input_data ; •json "[]"}
 _p_ans ← {a ← puzzle_answer ω ◇ a≡⍬ ? ("answer_",ω₂) •signal _u.AocdError ; a}
 _p_answers ← {[y d tok] ← ω ◇ [(_p_ans [y d "a" tok]) (_p_ans [y d "b" tok])]}
+_p_desc ← {ω puzzle_desc ⍶}
 _p_submit ← {[y d tok] ← ⍶ ◇ α ← ⍬:⍬ ◇ (α _u.rec_set ["token" tok]) submit_answer [y d ω]}
 
 Puzzle ← {
@@ -265,5 +277,5 @@ Puzzle ← {
   tok_raw ← is_rec {α ? ω _opt_get ["token" ⍬] ; (3≤≢ω) {α ? ω₂ ; ⍬} ω} ω
   tok ← (tok_raw≡⍬) {α ? default_token 0 ; _u.bstr tok_raw} 0
   ydt ← [y d tok]
-  ["year":y ; "day":d ; "token":tok ; "url":(puzzle_url [y d]) ; "paths":(ydt _on puzzle_paths) ; "raw_input_data":(ydt _on raw_input_data) ; "input_data":(ydt _on (_u.bsplit_lines∘raw_input_data)) ; "title":(ydt _on puzzle_title) ; "desc":(ydt _on puzzle_desc) ; "examples":(ydt _on puzzle_examples) ; "example":(ydt _on _p_example) ; "submit_results":(ydt _on submit_results) ; "answer_a":([y d "a" tok] _on _p_ans) ; "answer_b":([y d "b" tok] _on _p_ans) ; "answers":(ydt _on _p_answers) ; "answered_a":([y d "a" tok] _on (⍬≢puzzle_answer)) ; "answered_b":([y d "b" tok] _on (⍬≢puzzle_answer)) ; "submit":(ydt _p_submit)]
+  ["year":y ; "day":d ; "token":tok ; "url":(puzzle_url [y d]) ; "paths":(ydt _on puzzle_paths) ; "raw_input_data":(ydt _on raw_input_data) ; "input_data":(ydt _on (_u.bsplit_lines∘raw_input_data)) ; "title":(ydt _on puzzle_title) ; "desc":(ydt _p_desc) ; "examples":(ydt _on puzzle_examples) ; "example":(ydt _on _p_example) ; "submit_results":(ydt _on submit_results) ; "answer_a":([y d "a" tok] _on _p_ans) ; "answer_b":([y d "b" tok] _on _p_ans) ; "answers":(ydt _on _p_answers) ; "answered_a":([y d "a" tok] _on (⍬≢puzzle_answer)) ; "answered_b":([y d "b" tok] _on (⍬≢puzzle_answer)) ; "submit":(ydt _p_submit)]
 }
