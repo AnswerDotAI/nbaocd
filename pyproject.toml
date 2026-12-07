@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["fastcore>=1.7"]
+dev = ["fastcore>=1.7", "ipython"]
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/nbaocd"
@@ -42,3 +42,4 @@ nbaocd = ["*.bpl"]
 nbs_path = "nbs"
 lib_path = "nbaocd"
 export_procs = ["nbaocd._export:ExportBplProc"]
+test_use_ipython = true
